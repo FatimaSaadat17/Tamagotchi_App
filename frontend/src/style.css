@@ -272,7 +272,7 @@ h3 { color: var(--red); font-size: .75em; text-transform: uppercase; }
 .focus-actions button { color: var(--ink); }
 .focus-actions small { color: inherit; text-align: right; }
 
-.moods { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1.6cqw; margin-bottom: 2.15cqw; }
+.moods { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.6cqw; margin-bottom: 2.15cqw; }
 .moods button { padding-inline: 0; min-height: 5.8cqw; }
 .entry-form { padding: 1.65cqw 2cqw 2.05cqw; }
 .entry-form input { border: 0; font-size: 1.22em; padding: 1cqw 0; }
@@ -334,6 +334,21 @@ select.plain-select { width: auto; padding: 0; font-size: .85em; }
 .pomodoro-prompt button, .focus-actions > button { align-self: center; }
 .pomodoro-prompt button:disabled, .focus-actions > button:disabled { opacity: .6; cursor: default; }
 .empty { padding: .65em; }
+.calendar-connections { margin-bottom: .6em; padding: .65em; }
+.calendar-connections summary { cursor: pointer; }
+.calendar-account, .calendar-fields { display: grid; gap: .3em; margin-top: .55em; overflow-wrap: anywhere; }
+.calendar-account + .calendar-account { border-top: 1px solid var(--line); padding-top: .5em; }
+.calendar-fields label { display: grid; gap: .2em; }
+.calendar-fields button { justify-self: start; }
+.calendar-buttons { display: flex; flex-wrap: wrap; gap: .3em; }
+.calendar-account > button { justify-self: start; }
+.calendar-advanced { margin-top: .65em; }
+.calendar-event-details { margin-top: .3em; overflow-wrap: anywhere; }
+.calendar-event-details summary { cursor: pointer; }
+.calendar-event-details p { margin: 0 0 .35em; white-space: pre-wrap; }
+.calendar-choices { display: grid; gap: .3em; min-width: 0; margin: 0; border: 1px solid var(--line); }
+.calendar-choices label { display: flex; align-items: center; gap: .4em; }
+.calendar-choices input { width: auto; margin: 0; }
 
 .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .55cqw; }
 .calendar-grid h3 { text-align: center; padding-bottom: .4cqw; color: var(--ink); }

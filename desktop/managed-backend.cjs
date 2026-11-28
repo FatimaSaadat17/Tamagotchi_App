@@ -201,6 +201,9 @@ function createManagedBackend({ packaged, resourcesPath, logsPath, statePath, on
 
   async function start(report) {
     const env = { ...process.env };
+    delete env.POCKET_PET_GOOGLE_CLIENT_ID;
+    delete env.POCKET_PET_GOOGLE_CLIENT_SECRET;
+    delete env.POCKET_PET_OUTLOOK_CLIENT_ID;
     const nativePostgres = isMac && env.POCKET_PET_DATABASE !== 'docker' && existsSync('/Applications/Postgres.app');
     const dockerPostgres = !env.SPRING_DATASOURCE_URL && !nativePostgres;
     if (dockerPostgres || !env.OLLAMA_BASE_URL) await prepareDocker(report);

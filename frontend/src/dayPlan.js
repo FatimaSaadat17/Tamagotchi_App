@@ -12,9 +12,9 @@ export function dayPlanInput(date, tasks, events, hours) {
       priority: task.priority.toUpperCase(),
       importance: task.importance.toUpperCase(),
     })),
-    events: events.map((event) => ({
+    events: events.filter((event) => event.blocksTime !== false).map((event) => ({
       id: String(event.id),
-      title: event.title,
+      title: event.provider ? 'Busy' : event.title.slice(0, 120).toWellFormed(),
       from: timeValue(event.start),
       to: timeValue(event.end),
     })),

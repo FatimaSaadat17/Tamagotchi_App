@@ -54,6 +54,62 @@ Pocket Pet starts Spring Boot and Ollama and downloads `qwen3:4b-instruct` the f
 
 Quitting Pocket Pet stops its Spring Boot process. Docker volumes keep the model and any containerized database between launches. If Postgres.app is installed but you want the Docker database, launch Pocket Pet with `POCKET_PET_DATABASE=docker` in its environment. The two databases have separate data.
 
+## Connect Google Calendar or Outlook
+
+Pocket Pet connects one Google account and one Microsoft account at the same time. The **Connect Google Calendar** and **Connect Outlook** buttons open the provider's official sign-in page in your default browser. Complete the one-time OAuth registrations below for the providers you want to use.
+
+### Google Calendar setup
+
+1. In Google Cloud Console, create or select a project and enable **Google Calendar API**. [Enable the Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com)
+2. Open **Google Auth Platform → Branding**. Click **Get started** if prompted, enter the app name and support/contact email, and complete setup. Under **Audience**, choose **External** for a personal Gmail account. While the app is in **Testing**, add the account you will use under **Test users**. [Configure the consent screen](https://developers.google.com/workspace/guides/configure-oauth-consent)
+3. Under **Data Access → Add or remove scopes**, add `openid`, `https://www.googleapis.com/auth/userinfo.email`, `https://www.googleapis.com/auth/calendar.calendarlist.readonly`, and `https://www.googleapis.com/auth/calendar.events.readonly`. [Calendar scopes](https://developers.google.com/workspace/calendar/api/auth)
+4. Under **Clients → Create client**, choose **Desktop app**, name it **Pocket Pet**, and copy the **Client ID** and **Client secret**. The desktop client accepts the loopback redirect `http://127.0.0.1:<port>` automatically. Pocket Pet picks the port each time. [Google desktop OAuth](https://developers.google.com/identity/protocols/oauth2/native-app)
+5. Put those two values in `POCKET_PET_GOOGLE_CLIENT_ID` and `POCKET_PET_GOOGLE_CLIENT_SECRET` as shown below. Google refresh tokens for external apps in **Testing** with Calendar scopes expire after seven days. Reconnect after expiry during testing. See Google's verification requirements before distributing the integration. [Google refresh token expiration](https://developers.google.com/identity/protocols/oauth2#expiration) · [Google OAuth verification](https://developers.google.com/identity/protocols/oauth2/production-readiness/policy-compliance)
+
+### Microsoft Outlook and university Microsoft 365 setup
+
+1. Sign in to the Microsoft Entra admin center with an account allowed to register apps. Go to **Microsoft Entra ID → App registrations → New registration**. Name it **Pocket Pet** and select **Accounts in any organizational directory and personal Microsoft accounts**. This lets people sign in with university or work Microsoft 365 accounts and personal Outlook.com accounts. Copy the **Application (client) ID** from **Overview**. [Register an application](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app)
+2. Go to **Authentication → Add a platform → Mobile and desktop applications**. Add the custom redirect URI `http://localhost/oauth/callback` and save. Pocket Pet uses that path with an available local port. Entra ignores the port when matching a localhost redirect. Use the public desktop client configuration. [Microsoft redirect URI rules](https://learn.microsoft.com/en-us/entra/identity-platform/reply-url)
+3. Under **API permissions → Add a permission → Microsoft Graph → Delegated permissions**, add **Calendars.Read**, **User.Read**, and **offline_access**. `Calendars.Read` allows event descriptions to be read. `User.Read` identifies the signed-in account, and `offline_access` allows token refresh. If your university requires admin approval, ask its Microsoft 365 administrator to approve the registered app and its delegated permissions. [Microsoft Graph permissions](https://learn.microsoft.com/en-us/graph/permissions-reference) · [Admin approval policies](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/configure-admin-consent-workflow)
+4. Put the client ID into `POCKET_PET_OUTLOOK_CLIENT_ID` as shown below. Microsoft uses the public-client authorization code flow with PKCE and requires only the app ID.
+
+### Set the environment variables
+
+Use the real registration values for the providers you configured:
+
+```dotenv
+POCKET_PET_GOOGLE_CLIENT_ID=your-desktop-client-id.apps.googleusercontent.com
+POCKET_PET_GOOGLE_CLIENT_SECRET=your-google-desktop-client-secret
+POCKET_PET_OUTLOOK_CLIENT_ID=your-microsoft-application-client-id
+```
+
+- **Packaged macOS app.** Create and edit `~/Library/Application Support/Pocket Pet/calendar.env`. These Terminal commands create it with owner-only permissions and open it in TextEdit:
+
+  ```bash
+  mkdir -p "$HOME/Library/Application Support/Pocket Pet"
+  touch "$HOME/Library/Application Support/Pocket Pet/calendar.env"
+  chmod 600 "$HOME/Library/Application Support/Pocket Pet/calendar.env"
+  open -e "$HOME/Library/Application Support/Pocket Pet/calendar.env"
+  ```
+
+- **Packaged Windows app.** Create the plain-text file `%APPDATA%\Pocket Pet\calendar.env`.
+- **Packaged Linux app.** Create `$XDG_CONFIG_HOME/Pocket Pet/calendar.env`, or `~/.config/Pocket Pet/calendar.env` when `XDG_CONFIG_HOME` is unset. Run with the system keyring available.
+- **From the repository.** Set the variables in your shell or add them to the repository-root `.env`, then run `npm start`. The desktop-only mode is also available via `npm run build` followed by `npm run start:ui`. The external `calendar.env` overrides the repository `.env`, and shell environment variables override both.
+
+Save your environment file as plain text and quit and reopen Pocket Pet. Keep the files private. Git ignores both filenames, and Electron reads the settings in the main process. Access tokens stay in memory. Refresh tokens and cached events are encrypted using the OS-backed store for your local desktop profile. [Electron secure storage](https://www.electronjs.org/docs/latest/api/safe-storage/)
+
+### Sign in and sync
+
+1. In Pocket Pet, open **Calendar → Connect Google or Outlook**, then click **Connect Google Calendar** or **Connect Outlook**.
+2. Sign in and approve calendar access in the browser. If the browser does not open, choose **Copy sign-in link** while Pocket Pet is waiting and paste it into your browser.
+3. Return to Pocket Pet and select a date with a known appointment. Both providers appear in the same calendar. Open **Details** on an imported event to see its location and description when available.
+
+The first sync loads the past 30 days and next 90 days, including occurrences and exceptions in recurring events. Timed events display in your computer's local time zone. The day planner uses imported busy time blocks. Event titles, locations, and descriptions are displayed locally. Timed events are eligible for the same macOS reminders as local events.
+
+Use **Sync now** for an immediate update. Pocket Pet also syncs at launch, after waking, and about every ten minutes while it runs. Use **Reconnect** after an expired or revoked session. **Disconnect** deletes the local account, refresh token, and event cache from Pocket Pet. To revoke the separate provider-side grant, remove Pocket Pet in your [Google connections](https://myaccount.google.com/connections), [Microsoft personal app permissions](https://account.live.com/consent/Manage), or [Microsoft work or school My Apps](https://myapps.microsoft.com/).
+
+On macOS, **Use calendars already on this Mac** remains available for calendars managed by Apple Calendar. [Apple Calendar account setup](https://support.apple.com/guide/calendar/add-or-delete-calendar-accounts-icl4308d6701/mac)
+
 ## Run Pocket Pet without Docker
 
 Pocket Pet can connect to PostgreSQL and Ollama that you run yourself. The default launch stops if it needs Docker and cannot reach it. Follow these steps to give the launcher both services directly.

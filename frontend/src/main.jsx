@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource/pixelify-sans/latin-400.css';
 import '@fontsource/pixelify-sans/latin-500.css';
@@ -6,6 +6,7 @@ import { Calendar, EventEditor } from './Calendar';
 import Diary from './Diary';
 import Focus from './Focus';
 import Plan from './Plan';
+import { useCalendarConnections, useMacCalendar, importedEvents } from './calendarConnections';
 import { comparePriority, dateKey, focusedMinutes, minutesLeft, offsetDate, readData, rollOverTasks, saveData, sessionsLeft, togglePetRest, updatePet } from './model';
 import { Avatar } from './ui';
 import { usePochitaChat } from './usePochitaChat';
@@ -81,6 +82,14 @@ function App() {
   const [planPreferences, setPlanPreferences] = useState({});
   const [diaryDate, setDiaryDate] = useState(() => Object.keys(data.entries).sort().at(-1) ?? offsetDate(today, -2));
   const [calendarDate, setCalendarDate] = useState(today);
+  const connections = useCalendarConnections();
+  const macCalendar = useMacCalendar(today, calendarDate, planDate);
+  const macImported = macCalendar.calendar?.events;
+  const events = useMemo(() => [
+    ...data.events,
+    ...importedEvents(connections.accounts, today),
+    ...importedEvents(macImported ? [{ provider: 'mac', events: macImported }] : [], today, macCalendar.windows),
+  ], [connections.accounts, data.events, macImported, macCalendar.windows, today]);
   const [event, setEvent] = useState(null);
   const [pickedTask, setPickedTask] = useState(null);
   const [timer, setTimer] = useState(newTimer);
@@ -97,8 +106,8 @@ function App() {
 
   useEffect(() => { saveData(data); }, [data]);
   useEffect(() => {
-    window.pet?.syncReminders?.(upcomingReminders(data.events, data.plans, data.tasks));
-  }, [today, data.events, data.plans, data.tasks]);
+    window.pet?.syncReminders?.(upcomingReminders(events, data.plans, data.tasks));
+  }, [today, events, data.plans, data.tasks]);
 
   useEffect(() => {
     let timeout;
@@ -218,7 +227,7 @@ function App() {
   function openEvent(item) {
     setCalendarDate(item.date);
     setScreen('Calendar');
-    setEvent(item);
+    setEvent(item.provider ? null : item);
   }
 
   function saveEvent(item) {
@@ -248,9 +257,9 @@ function App() {
     {screen === 'Calendar' && (event
       ? <EventEditor key={event.id ?? 'new'} event={event} onSave={saveEvent} onCancel={() => setEvent(null)}
         onDelete={(id) => { setData((current) => ({ ...current, events: current.events.filter((item) => item.id !== id) })); setEvent(null); }} />
-      : <Calendar date={calendarDate} today={today} onDate={setCalendarDate} events={data.events} entries={data.entries} onEdit={openEvent}
+      : <Calendar date={calendarDate} today={today} onDate={setCalendarDate} events={events} connections={connections} macCalendar={macCalendar} entries={data.entries} onEdit={openEvent}
         onDiary={(date) => { setDiaryDate(date); setScreen('Diary'); }} />)}
-    {screen === 'Plan' && <Plan date={planDate} onDate={setPlanDate} mode={mode} onMode={setMode} tasks={data.tasks} events={data.events} focusMinutes={focusMinutes}
+    {screen === 'Plan' && <Plan date={planDate} onDate={setPlanDate} mode={mode} onMode={setMode} tasks={data.tasks} events={events} focusMinutes={focusMinutes}
       onFocusMinutes={setFocusMinutes}
       rollover={data.rollover} hours={data.hours} plan={data.plans[planDate]} onEvent={openEvent}
       preference={planPreferences[planDate] ?? data.plans[planDate]?.preference ?? ''}

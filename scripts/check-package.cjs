@@ -23,4 +23,13 @@ for (const relativePath of ['app.asar', 'backend/app.jar', 'compose.yaml', 'comp
 const java = path.join(resources, 'backend', 'java', 'bin', platform === 'win32' ? 'java.exe' : 'java');
 const version = execFileSync(java, ['--version'], { encoding: 'utf8' });
 assert.match(version, /(?:java|openjdk) 21\./);
+if (platform === 'darwin') {
+  const helper = path.join(resources, '../MacOS/pocket-pet-calendar');
+  const status = JSON.parse(execFileSync(helper, ['status'], { encoding: 'utf8' }));
+  assert.equal(typeof status.authorized, 'boolean');
+  execFileSync('/usr/libexec/PlistBuddy', [
+    '-c', 'Print NSCalendarsFullAccessUsageDescription', path.join(resources, '../Info.plist'),
+  ]);
+  console.log('Bundled macOS Calendar helper and permission description verified');
+}
 console.log('Desktop archives and bundled Java 21 runtime verified for ' + platform + '/' + process.arch);

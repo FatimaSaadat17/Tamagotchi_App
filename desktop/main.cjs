@@ -1,10 +1,13 @@
-const { app, BrowserWindow, dialog, ipcMain, Notification, powerMonitor, screen } = require('electron');
+const { app, BrowserWindow, clipboard, dialog, ipcMain, Notification, powerMonitor, safeStorage, screen, shell } = require('electron');
 const { createHash } = require('node:crypto');
 const { existsSync } = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { createManagedBackend } = require('./managed-backend.cjs');
 const { createReminderScheduler } = require('./reminders.cjs');
+const { createCalendarConnections } = require('./calendar-connections.cjs');
+const { readCalendarConfig } = require('./calendar-config.cjs');
+const { createMacCalendar } = require('./mac-calendar.cjs');
 
 const rendererPath = path.join(__dirname, '../frontend/dist/index.html');
 const rendererUrl = pathToFileURL(rendererPath).href;
@@ -12,6 +15,8 @@ const managed = app.isPackaged || process.argv.includes('--managed');
 let api = 'http://127.0.0.1:8080';
 let runtime;
 let reminders;
+let calendars;
+let macCalendar;
 const activeNotifications = new Set();
 let quitting = false;
 let backendReady = !managed;
@@ -36,11 +41,46 @@ ipcMain.handle('pet:day-plan', async (_, request) => {
   return data ? { plan: data } : { status };
 });
 
+function fromRenderer(event) {
+  return event.senderFrame?.url === rendererUrl && event.senderFrame === event.sender.mainFrame;
+}
+
 ipcMain.on('pet:sync-reminders', (event, entries) => {
-  if (event.senderFrame?.url === rendererUrl && event.senderFrame === event.sender.mainFrame) {
+  if (fromRenderer(event)) {
     reminders?.replace(entries);
   }
 });
+
+for (const method of ['list', 'connect', 'cancelConnect', 'disconnect', 'sync', 'signInStatus', 'openSignIn', 'copySignIn']) {
+  ipcMain.handle('calendars:' + method, async (event, input) => {
+    if (!fromRenderer(event) || !calendars) return { error: 'Open the Pocket Pet desktop app to connect calendars.' };
+    try {
+      const result = await calendars[method](input);
+      return { data: result === undefined ? true : result };
+    } catch (error) {
+      return { error: error.message || 'Pocket Pet could not complete the calendar action.' };
+    }
+  });
+}
+
+const calendarSettings = {
+  openAccounts: 'x-apple.systempreferences:com.apple.Internet-Accounts-Settings.extension',
+  openPrivacy: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars',
+};
+for (const method of ['choices', 'select', 'events', ...Object.keys(calendarSettings)]) {
+  ipcMain.handle('mac-calendar:' + method, async (event, input) => {
+    if (!fromRenderer(event) || !macCalendar) return { unavailable: true };
+    try {
+      if (Object.hasOwn(calendarSettings, method)) {
+        await shell.openExternal(calendarSettings[method]);
+        return { data: true };
+      }
+      return { data: (await macCalendar[method](input)) ?? true };
+    } catch (error) {
+      return { error: error.message || 'Could not open Mac calendar settings.' };
+    }
+  });
+}
 
 ipcMain.handle('pet:chat', async (_, message) => {
   if (typeof message !== 'string' || !message.trim() || message.length > 500) {
@@ -175,11 +215,34 @@ if (managed && !app.requestSingleInstanceLock()) {
     quitting = true;
     runtime?.stop();
     reminders?.stop();
+    calendars?.stop();
   });
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();
   });
   void app.whenReady().then(() => {
+    const calendarFile = path.join(app.getPath('appData'), 'Pocket Pet', 'calendar.env');
+    let config;
+    let configError;
+    try {
+      config = readCalendarConfig(app.isPackaged ? [calendarFile] : [path.join(app.getAppPath(), '.env'), calendarFile]);
+    } catch (error) {
+      configError = error.message;
+    }
+    calendars = createCalendarConnections({
+      config, configError, file: path.join(app.getPath('userData'), 'connected-calendars.enc'),
+      storage: safeStorage,
+      openExternal: (url) => shell.openExternal(url),
+      copyText: (text) => clipboard.writeText(text),
+    });
+    powerMonitor.on('resume', calendars.backgroundSync);
+    if (process.platform === 'darwin' && app.isPackaged) {
+      const executable = path.join(path.dirname(process.execPath), 'pocket-pet-calendar');
+      if (existsSync(executable)) {
+        macCalendar = createMacCalendar({ executable, file: path.join(app.getPath('userData'), 'mac-calendars.json') });
+        powerMonitor.on('resume', macCalendar.invalidate);
+      }
+    }
     if (process.platform === 'darwin' && Notification.isSupported()) {
       reminders = createReminderScheduler(path.join(app.getPath('userData'), 'reminder-history.json'), showReminder);
       powerMonitor.on('resume', reminders.check);

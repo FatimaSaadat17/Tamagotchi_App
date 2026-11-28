@@ -3,4 +3,5 @@ frontend/dist/
 backend/target/
 release/
 .env
+calendar.env
 .DS_Store

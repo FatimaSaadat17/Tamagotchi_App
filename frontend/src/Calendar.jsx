@@ -1,8 +1,31 @@
 import { useState } from 'react';
 import { dateKey, dateLabel, formatDate, fromKey, importance, newId, priorities } from './model';
 import { DateNav, Panel } from './ui';
+import CalendarConnections from './CalendarSettings';
+import { calendarNames } from './calendarConnections';
 
-export function Calendar({ date, today, onDate, events, entries, onDiary, onEdit }) {
+function calendarDescription(event) {
+  if (!event.description || event.descriptionFormat !== 'html') return event.description;
+  const template = document.createElement('template');
+  template.innerHTML = event.description;
+  for (const node of template.content.querySelectorAll('script, style, noscript')) node.remove();
+  for (const node of template.content.querySelectorAll('br')) node.replaceWith('\n');
+  for (const node of template.content.querySelectorAll('p, div, li, tr')) node.append('\n');
+  return template.content.textContent.trim();
+}
+
+function ImportedEventDetails({ event }) {
+  const [open, setOpen] = useState(false);
+  return <details className="calendar-event-details" onToggle={(toggle) => setOpen(toggle.currentTarget.open)}>
+    <summary>Details</summary>
+    {open && <>
+      {event.location && <div><small>Location</small><p>{event.location}</p></div>}
+      {event.description && <div><small>Description</small><p>{calendarDescription(event)}</p></div>}
+    </>}
+  </details>;
+}
+
+export function Calendar({ date, today, onDate, events, entries, connections, macCalendar, onDiary, onEdit }) {
   const day = fromKey(date);
   const month = day.getMonth();
   const year = day.getFullYear();
@@ -13,6 +36,7 @@ export function Calendar({ date, today, onDate, events, entries, onDiary, onEdit
   const entry = entries[date];
 
   return <Panel title="My calendar" action={<button className="yellow" onClick={() => onDate(today)}>Today</button>}>
+    <CalendarConnections connections={connections} macCalendar={macCalendar} />
     <DateNav label={formatDate(date, { month: 'long', year: 'numeric' })}
       previous={() => onDate(dateKey(new Date(year, month - 1, 1)))} next={() => onDate(dateKey(new Date(year, month + 1, 1)))} />
     <div className="calendar-grid">
@@ -35,8 +59,14 @@ export function Calendar({ date, today, onDate, events, entries, onDiary, onEdit
       <button className="yellow" onClick={() => onEdit({ date, title: '', start: '09:00', end: '09:30', priority: 'Medium', importance: 'Important', notes: '' })}>+ Add event</button></div>
     <div className="agenda">
       {daily.map((event) => <div className="paper agenda-row event" key={event.id}>
-        <time>{event.start}</time><div><strong>{event.title}</strong><small>Calendar event · {event.start}–{event.end}</small></div>
-        <button className="text-button" onClick={() => onEdit(event)}>Edit ›</button>
+        <time>{event.allDay ? 'All day' : event.start}</time>
+        <div><strong>{event.title}</strong><small>{event.provider ? calendarNames[event.provider] : 'Calendar event'}
+          {event.calendarName && ' · ' + event.calendarName}
+          {!event.allDay && ' · ' + event.start + '–' + event.end}
+          {event.recurring && ' · Recurring'}</small>
+          {(event.location || event.description) && <ImportedEventDetails event={event} />}
+        </div>
+        {!event.provider && <button className="text-button" onClick={() => onEdit(event)}>Edit ›</button>}
       </div>)}
       <div className="paper agenda-row"><span>Diary</span><div><strong>{entry?.title || (entry ? 'Untitled entry' : 'Write today’s entry')}</strong>
         <small>{entry ? (entry.mood || 'Saved entry') : 'No entry yet · A little check-in'}</small></div>
