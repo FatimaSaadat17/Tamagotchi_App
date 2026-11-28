@@ -4,7 +4,6 @@ export function dateKey(date) {
 }
 
 export const fromKey = (key) => new Date(key + 'T12:00:00');
-export const today = dateKey(new Date());
 export const formatDate = (key, options) => fromKey(key).toLocaleDateString('en-GB', options);
 export const dateLabel = (key) => formatDate(key, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -67,7 +66,7 @@ export function togglePetRest(pet, now) {
   return { ...current, napAt: current.sleeping ? now + awakeDuration : now, sleeping: !current.sleeping };
 }
 
-const seed = {
+const seedFor = (today) => ({
   focusMinutes: defaultFocusMinutes,
   pet: { health: 5, food: 3, happiness: 4, apples: 1 },
   tasks: [
@@ -90,19 +89,23 @@ const seed = {
   hours: { start: '08:00', end: '18:00' },
   rollover: true,
   plans: {},
-};
+});
 
-export function readData() {
+export function rollOverTasks(data, day) {
+  const isOverdue = (task) => !task.done && task.date < day;
+  if (!data.rollover || !data.tasks.some(isOverdue)) return data;
+  return { ...data, tasks: data.tasks.map((task) => isOverdue(task) ? { ...task, date: day, carried: true } : task) };
+}
+
+export function readData(day = dateKey(new Date())) {
+  const seed = seedFor(day);
   try {
     const data = { ...seed, ...JSON.parse(localStorage.getItem(storageKey)) };
     data.pet = updatePet(data.pet);
     if (!Number.isInteger(data.focusMinutes) || data.focusMinutes < 1 || data.focusMinutes > maxFocusMinutes) {
       data.focusMinutes = defaultFocusMinutes;
     }
-    if (data.rollover) {
-      data.tasks = data.tasks.map((task) => !task.done && task.date < today ? { ...task, date: today, carried: true } : task);
-    }
-    return data;
+    return rollOverTasks(data, day);
   } catch {
     return { ...seed, pet: updatePet(seed.pet) };
   }

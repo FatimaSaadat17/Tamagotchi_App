@@ -229,6 +229,7 @@ Stop Spring Boot with Ctrl+C and stop the container with `docker compose down`. 
 The React frontend includes Focus, Diary, Calendar, To-do List, AI Day Schedule, and Edit Event. It saves pet care, tasks, diary entries, goals, events, and accepted day plans locally.
 
 - In **Focus**, type a whole number from 1 to 60 and click **Start**. The timer uses the number you enter even if the current task has a shorter estimate.
+- In **Plan → To-do list**, **Auto Rollover** carries unticked tasks into the new day at local midnight. If Pocket Pet was closed, overdue tasks carry over when you reopen it.
 - In **Plan my day**, Pochita asks for the Pomodoro length and waits for **Generate plan**. The planner uses that length to schedule focus sessions through Spring Boot and Ollama. Type a planning preference in the Day Plan dock to revise a draft.
 - The chat dock sends messages to Ollama through Spring Boot and saves exchanges in PostgreSQL. Use **Chat history** to review the conversation.
 
