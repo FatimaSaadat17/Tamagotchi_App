@@ -6,7 +6,7 @@ import { Calendar, EventEditor } from './Calendar';
 import Diary from './Diary';
 import Focus from './Focus';
 import Plan from './Plan';
-import { comparePriority, focusedMinutes, minutesLeft, offsetDate, readData, saveData, sessionsLeft, today, togglePetRest, updatePet } from './model';
+import { comparePriority, dateKey, focusedMinutes, minutesLeft, offsetDate, readData, rollOverTasks, saveData, sessionsLeft, togglePetRest, updatePet } from './model';
 import { Avatar } from './ui';
 import { usePochitaChat } from './usePochitaChat';
 import { upcomingReminders } from './reminders';
@@ -73,7 +73,8 @@ function ChatDock({ screen, planning, onPlan, onPlanPreference, pending, apples,
 
 function App() {
   const chat = usePochitaChat();
-  const [data, setData] = useState(readData);
+  const [today, setToday] = useState(() => dateKey(new Date()));
+  const [data, setData] = useState(() => readData(today));
   const [screen, setScreen] = useState('Focus');
   const [mode, setMode] = useState('list');
   const [planDate, setPlanDate] = useState(today);
@@ -97,7 +98,33 @@ function App() {
   useEffect(() => { saveData(data); }, [data]);
   useEffect(() => {
     window.pet?.syncReminders?.(upcomingReminders(data.events, data.plans, data.tasks));
-  }, [data.events, data.plans, data.tasks]);
+  }, [today, data.events, data.plans, data.tasks]);
+
+  useEffect(() => {
+    let timeout;
+    function checkDate() {
+      clearTimeout(timeout);
+      const now = new Date();
+      const day = dateKey(now);
+      if (day !== today) {
+        setToday(day);
+        setData((current) => rollOverTasks(current, day));
+        setPlanDate((date) => date === today ? day : date);
+        setCalendarDate((date) => date === today ? day : date);
+      }
+      const midnight = new Date(now);
+      midnight.setHours(24, 0, 0, 0);
+      timeout = setTimeout(checkDate, Math.min(60_000, midnight - now));
+    }
+    checkDate();
+    window.addEventListener('focus', checkDate);
+    document.addEventListener('visibilitychange', checkDate);
+    return () => {
+      clearTimeout(timeout);
+      window.removeEventListener('focus', checkDate);
+      document.removeEventListener('visibilitychange', checkDate);
+    };
+  }, [today]);
 
   useEffect(() => {
     const interval = setInterval(() => setData((current) => {
@@ -221,7 +248,7 @@ function App() {
     {screen === 'Calendar' && (event
       ? <EventEditor key={event.id ?? 'new'} event={event} onSave={saveEvent} onCancel={() => setEvent(null)}
         onDelete={(id) => { setData((current) => ({ ...current, events: current.events.filter((item) => item.id !== id) })); setEvent(null); }} />
-      : <Calendar date={calendarDate} onDate={setCalendarDate} events={data.events} entries={data.entries} onEdit={openEvent}
+      : <Calendar date={calendarDate} today={today} onDate={setCalendarDate} events={data.events} entries={data.entries} onEdit={openEvent}
         onDiary={(date) => { setDiaryDate(date); setScreen('Diary'); }} />)}
     {screen === 'Plan' && <Plan date={planDate} onDate={setPlanDate} mode={mode} onMode={setMode} tasks={data.tasks} events={data.events} focusMinutes={focusMinutes}
       onFocusMinutes={setFocusMinutes}
@@ -230,7 +257,7 @@ function App() {
       onAdd={(task) => setData((current) => ({ ...current, tasks: [...current.tasks, { ...task, date: planDate }] }))}
       onToggle={(id) => setData((current) => ({ ...current, tasks: current.tasks.map((item) => item.id === id ? { ...item, done: !item.done } : item) }))}
       onDelete={(id) => setData((current) => ({ ...current, tasks: current.tasks.filter((item) => item.id !== id) }))}
-      onRollover={() => setData((current) => ({ ...current, rollover: !current.rollover }))}
+      onRollover={() => setData((current) => rollOverTasks({ ...current, rollover: !current.rollover }, today))}
       onFocus={(task) => { setPickedTask(task.id); setScreen('Focus'); }}
       onHours={(hours) => setData((current) => ({ ...current, hours }))}
       onSave={(plan) => setData((current) => ({ ...current, plans: { ...current.plans, [planDate]: plan } }))} />}

@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { dateKey, dateLabel, formatDate, fromKey, importance, newId, priorities, today } from './model';
+import { dateKey, dateLabel, formatDate, fromKey, importance, newId, priorities } from './model';
 import { DateNav, Panel } from './ui';
 
-export function Calendar({ date, onDate, events, entries, onDiary, onEdit }) {
+export function Calendar({ date, today, onDate, events, entries, onDiary, onEdit }) {
   const day = fromKey(date);
   const month = day.getMonth();
   const year = day.getFullYear();
