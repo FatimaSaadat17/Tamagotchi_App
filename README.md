@@ -54,6 +54,16 @@ Pocket Pet starts Spring Boot and Ollama and downloads `qwen3:4b-instruct` the f
 
 Quitting Pocket Pet stops its Spring Boot process. Docker volumes keep the model and any containerized database between launches. If Postgres.app is installed but you want the Docker database, launch Pocket Pet with `POCKET_PET_DATABASE=docker` in its environment. The two databases have separate data.
 
+## Sync between Macs with iCloud Drive
+
+1. On both Macs, sign in to the same Apple Account. In **System Settings → Apple Account → iCloud → Drive**, turn on **Sync this Mac**. [Apple’s iCloud Drive setup guide](https://support.apple.com/en-us/118443)
+2. Install the current Pocket Pet build on both Macs. On the Mac with your data, open **iCloud Sync** under the app tabs, click **Turn on iCloud sync**, and allow access if macOS asks. Wait for the **Pocket Pet** folder to appear in iCloud Drive.
+3. Open Pocket Pet on the other Mac and turn on **iCloud Sync** there as well. Your data appears when iCloud Drive finishes downloading it. Use **Sync now** to check again.
+
+Sync includes tasks and focus progress, diary entries, goals, Pocket Pet events, saved plans, Pochita’s state, settings, and your Pochita conversation. Edits to different items merge. When you edit the same item on both Macs, Pocket Pet keeps the last version synced. Offline changes sync after you reconnect and open Pocket Pet.
+
+Each Mac uses its own app install and services. Connect Google or Outlook on each Mac to see those providers’ events. Calendar credentials and running focus timers stay on the Mac where you use them. **Turn off on this Mac** stops sync on that Mac and keeps its current data.
+
 ## Connect Google Calendar or Outlook
 
 Set up Google, Outlook, or both. Each provider needs a one-time setup. You’ll sign in with your regular account in the browser.

@@ -27,6 +27,9 @@ if (platform === 'darwin') {
   const helper = path.join(resources, '../MacOS/pocket-pet-calendar');
   const status = JSON.parse(execFileSync(helper, ['status'], { encoding: 'utf8' }));
   assert.equal(typeof status.authorized, 'boolean');
+  const iCloudHelper = path.join(resources, '../MacOS/pocket-pet-icloud');
+  const iCloudStatus = JSON.parse(execFileSync(iCloudHelper, [resources], { encoding: 'utf8' }));
+  assert.deepEqual(iCloudStatus, { documents: [], pending: false });
   execFileSync('/usr/libexec/PlistBuddy', [
     '-c', 'Print NSCalendarsFullAccessUsageDescription', path.join(resources, '../Info.plist'),
   ]);

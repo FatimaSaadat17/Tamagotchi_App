@@ -36,7 +36,8 @@
       "category": "public.app-category.entertainment",
       "extendInfo": {
         "NSCalendarsUsageDescription": "Pocket Pet reads the calendars you choose to display events, plan your day, and send reminders.",
-        "NSCalendarsFullAccessUsageDescription": "Pocket Pet reads the calendars you choose to display events, plan your day, and send reminders."
+        "NSCalendarsFullAccessUsageDescription": "Pocket Pet reads the calendars you choose to display events, plan your day, and send reminders.",
+        "NSFileProviderDomainUsageDescription": "Pocket Pet uses its iCloud Drive folder to sync your app data across your Macs."
       }
     },
     "win": {

@@ -89,6 +89,7 @@ const seedFor = (today) => ({
   hours: { start: '08:00', end: '18:00' },
   rollover: true,
   plans: {},
+  chat: [],
 });
 
 export function rollOverTasks(data, day) {
@@ -100,7 +101,8 @@ export function rollOverTasks(data, day) {
 export function readData(day = dateKey(new Date())) {
   const seed = seedFor(day);
   try {
-    const data = { ...seed, ...JSON.parse(localStorage.getItem(storageKey)) };
+    const { iCloudBase, ...saved } = JSON.parse(localStorage.getItem(storageKey)) ?? {};
+    const data = { ...seed, ...saved };
     data.pet = updatePet(data.pet);
     if (!Number.isInteger(data.focusMinutes) || data.focusMinutes < 1 || data.focusMinutes > maxFocusMinutes) {
       data.focusMinutes = defaultFocusMinutes;
@@ -111,8 +113,24 @@ export function readData(day = dateKey(new Date())) {
   }
 }
 
-export function saveData(data) {
-  localStorage.setItem(storageKey, JSON.stringify(data));
+export function readICloudBase() {
+  try {
+    return JSON.parse(localStorage.getItem(storageKey))?.iCloudBase ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function starterForSync(data, day) {
+  const releaseDay = data.events.find((event) => event.id === 'check-in')?.date ?? day;
+  const starter = rollOverTasks(seedFor(releaseDay), day);
+  starter.pet = { ...starter.pet, hungerAt: data.pet.hungerAt, sick: false,
+    napAt: data.pet.napAt, sleeping: data.pet.sleeping };
+  return starter;
+}
+
+export function saveData(data, iCloudBase) {
+  localStorage.setItem(storageKey, JSON.stringify({ ...data, iCloudBase }));
 }
 
 export function comparePriority(a, b) {

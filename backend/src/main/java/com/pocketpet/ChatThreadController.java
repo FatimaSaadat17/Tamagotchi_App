@@ -7,6 +7,7 @@ import java.util.Locale;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -80,14 +81,17 @@ public class ChatThreadController {
         requireThread(id);
         List<ChatMessage> recent = messages.findTop20ByThreadIdOrderByIdDesc(id);
         Integer previousId = recent.isEmpty() ? null : recent.getFirst().getId();
-        List<OllamaChatService.Message> context = recent.reversed().stream()
-                .map(message -> new OllamaChatService.Message(
-                        message.getRole().name().toLowerCase(Locale.ROOT), message.getContent()))
-                .toList();
+        List<OllamaChatService.Message> context = request.context() == null
+                ? recent.reversed().stream().map(message -> modelMessage(message.getRole(), message.getContent())).toList()
+                : request.context().stream().map(message -> modelMessage(message.role(), message.content())).toList();
 
         String text = request.message().strip();
         String reply = ollama.reply(context, text);
         return ResponseEntity.status(HttpStatus.CREATED).body(history.saveExchange(id, previousId, text, reply));
+    }
+
+    private OllamaChatService.Message modelMessage(ChatMessage.Role role, String content) {
+        return new OllamaChatService.Message(role.name().toLowerCase(Locale.ROOT), content);
     }
 
     private void requireThread(Integer id) {
@@ -101,5 +105,7 @@ public class ChatThreadController {
     }
 
     public record SaveThreadRequest(@Size(max = 120) String title) {}
-    public record SendMessageRequest(@NotBlank @Size(max = 500) String message) {}
+    public record SendMessageRequest(@NotBlank @Size(max = 500) String message,
+                                     @Size(max = 20) List<@NotNull @Valid ContextMessage> context) {}
+    public record ContextMessage(@NotNull ChatMessage.Role role, @NotNull @Size(max = 12000) String content) {}
 }

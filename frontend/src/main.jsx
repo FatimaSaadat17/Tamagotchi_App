@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource/pixelify-sans/latin-400.css';
 import '@fontsource/pixelify-sans/latin-500.css';
@@ -7,7 +7,9 @@ import Diary from './Diary';
 import Focus from './Focus';
 import Plan from './Plan';
 import { useCalendarConnections, useMacCalendar, importedEvents } from './calendarConnections';
-import { comparePriority, dateKey, focusedMinutes, minutesLeft, offsetDate, readData, rollOverTasks, saveData, sessionsLeft, togglePetRest, updatePet } from './model';
+import { comparePriority, dateKey, focusedMinutes, minutesLeft, offsetDate, rollOverTasks, sessionsLeft, togglePetRest, updatePet } from './model';
+import { useAppData } from './useAppData';
+import ICloudSettings from './ICloudSettings';
 import { Avatar } from './ui';
 import { usePochitaChat } from './usePochitaChat';
 import { upcomingReminders } from './reminders';
@@ -73,9 +75,17 @@ function ChatDock({ screen, planning, onPlan, onPlanPreference, pending, apples,
 }
 
 function App() {
-  const chat = usePochitaChat();
   const [today, setToday] = useState(() => dateKey(new Date()));
-  const [data, setData] = useState(() => readData(today));
+  const { data, setData, iCloud } = useAppData(today);
+  const addChat = useCallback((messages) => {
+    setData((current) => {
+      const known = new Set(current.chat.map((item) => item.id));
+      const additions = messages.map((item) => ({ id: item.sentAt + ':' + item.id, sentAt: item.sentAt,
+        role: item.role, content: item.content })).filter((item) => !known.has(item.id));
+      return additions.length ? { ...current, chat: [...current.chat, ...additions] } : current;
+    });
+  }, [setData]);
+  const chat = usePochitaChat(data.chat, addChat);
   const [screen, setScreen] = useState('Focus');
   const [mode, setMode] = useState('list');
   const [planDate, setPlanDate] = useState(today);
@@ -104,7 +114,6 @@ function App() {
   const pending = data.tasks.filter((task) => task.date === planDate && !task.done)
     .reduce((sum, task) => sum + sessionsLeft(task, focusMinutes), 0);
 
-  useEffect(() => { saveData(data); }, [data]);
   useEffect(() => {
     window.pet?.syncReminders?.(upcomingReminders(events, data.plans, data.tasks));
   }, [today, events, data.plans, data.tasks]);
@@ -243,6 +252,7 @@ function App() {
   return <main className="app"><div className="layout">
     <nav aria-label="Main navigation">{tabs.map((tab) => <button key={tab} aria-pressed={screen === tab}
       onClick={() => { setScreen(tab); setEvent(null); }}>{tab}</button>)}</nav>
+    <ICloudSettings connection={iCloud} />
     {data.pet.sick && <div className="sickness-alert row" role="alert">
       <span>Pochita is sick and needs an injection.</span>
       {screen !== 'Focus' && <button className="yellow" onClick={() => { setScreen('Focus'); setEvent(null); }}>Go to Focus</button>}

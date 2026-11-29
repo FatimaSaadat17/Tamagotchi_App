@@ -341,6 +341,10 @@ select.plain-select { width: auto; padding: 0; font-size: .85em; }
 .calendar-fields label { display: grid; gap: .2em; }
 .calendar-fields button { justify-self: start; }
 .calendar-buttons { display: flex; flex-wrap: wrap; gap: .3em; }
+.icloud-settings { padding: .45em .65em; }
+.icloud-settings summary { cursor: pointer; }
+.icloud-settings p, .icloud-settings small, .icloud-settings .calendar-buttons { display: block; margin-top: .35em; }
+.icloud-settings .calendar-buttons { display: flex; }
 .calendar-account > button { justify-self: start; }
 .calendar-advanced { margin-top: .65em; }
 .calendar-event-details { margin-top: .3em; overflow-wrap: anywhere; }

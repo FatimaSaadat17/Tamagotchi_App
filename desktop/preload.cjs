@@ -4,9 +4,10 @@ contextBridge.exposeInMainWorld('pet', {
   chat: (message) => ipcRenderer.invoke('pet:chat', message),
   createChatThread: () => ipcRenderer.invoke('pet:create-chat-thread'),
   chatHistory: (id) => ipcRenderer.invoke('pet:chat-history', id),
-  sendChatMessage: (id, message) => ipcRenderer.invoke('pet:send-chat-message', id, message),
+  sendChatMessage: (id, message, context) => ipcRenderer.invoke('pet:send-chat-message', id, message, context),
   dayPlan: (request) => ipcRenderer.invoke('pet:day-plan', request),
   syncReminders: (reminders) => ipcRenderer.send('pet:sync-reminders', reminders),
+  syncICloud: (action, input) => ipcRenderer.invoke('icloud:sync', action, input),
   calendars: {
     list: () => ipcRenderer.invoke('calendars:list'),
     connect: (provider) => ipcRenderer.invoke('calendars:connect', provider),

@@ -1,6 +1,8 @@
 const { app, BrowserWindow, clipboard, dialog, ipcMain, Notification, powerMonitor, safeStorage, screen, shell } = require('electron');
 const { createHash } = require('node:crypto');
+const { execFile } = require('node:child_process');
 const { existsSync } = require('node:fs');
+const { promisify } = require('node:util');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { createManagedBackend } = require('./managed-backend.cjs');
@@ -8,7 +10,9 @@ const { createReminderScheduler } = require('./reminders.cjs');
 const { createCalendarConnections } = require('./calendar-connections.cjs');
 const { readCalendarConfig } = require('./calendar-config.cjs');
 const { createMacCalendar } = require('./mac-calendar.cjs');
+const { createICloudSync } = require('./icloud-sync.cjs');
 
+const runFile = promisify(execFile);
 const rendererPath = path.join(__dirname, '../frontend/dist/index.html');
 const rendererUrl = pathToFileURL(rendererPath).href;
 const managed = app.isPackaged || process.argv.includes('--managed');
@@ -17,6 +21,7 @@ let runtime;
 let reminders;
 let calendars;
 let macCalendar;
+let iCloud;
 const activeNotifications = new Set();
 let quitting = false;
 let backendReady = !managed;
@@ -44,6 +49,16 @@ ipcMain.handle('pet:day-plan', async (_, request) => {
 function fromRenderer(event) {
   return event.senderFrame?.url === rendererUrl && event.senderFrame === event.sender.mainFrame;
 }
+
+ipcMain.handle('icloud:sync', async (event, action, input) => {
+  if (!fromRenderer(event) || !iCloud) return { unavailable: true };
+  if (!['enable', 'disable', 'sync'].includes(action)) return { error: 'Unknown iCloud action.' };
+  try {
+    return await iCloud.run(action, input);
+  } catch {
+    return { error: 'Could not open local iCloud settings.' };
+  }
+});
 
 ipcMain.on('pet:sync-reminders', (event, entries) => {
   if (fromRenderer(event)) {
@@ -100,11 +115,15 @@ ipcMain.handle('pet:chat-history', (_, id) => {
   return requestBackend('/api/chat/threads/' + id + '/messages');
 });
 
-ipcMain.handle('pet:send-chat-message', (_, id, message) => {
+ipcMain.handle('pet:send-chat-message', (_, id, message, context) => {
   if (!Number.isSafeInteger(id) || id < 1 || typeof message !== 'string' || !message.trim() || message.length > 500) {
     return { status: 400 };
   }
-  return requestBackend('/api/chat/threads/' + id + '/messages', { message: message.trim() });
+  if (context !== undefined && (!Array.isArray(context) || context.length > 20 || context.some((item) =>
+    !item || !['USER', 'ASSISTANT'].includes(item.role) || typeof item.content !== 'string' || item.content.length > 12000))) {
+    return { status: 400 };
+  }
+  return requestBackend('/api/chat/threads/' + id + '/messages', { message: message.trim(), context });
 });
 
 function createWindow() {
@@ -236,6 +255,18 @@ if (managed && !app.requestSingleInstanceLock()) {
       copyText: (text) => clipboard.writeText(text),
     });
     powerMonitor.on('resume', calendars.backgroundSync);
+    if (process.platform === 'darwin') {
+      const executable = path.join(path.dirname(process.execPath), 'pocket-pet-icloud');
+      const readCloud = app.isPackaged && existsSync(executable) ? async (folder) => {
+        const { stdout } = await runFile(executable, [folder], { timeout: 12000, maxBuffer: 64 * 1024 * 1024 });
+        return JSON.parse(stdout);
+      } : undefined;
+      iCloud = createICloudSync({
+        drive: path.join(app.getPath('home'), 'Library', 'Mobile Documents', 'com~apple~CloudDocs'),
+        file: path.join(app.getPath('userData'), 'icloud-sync.json'),
+        readCloud,
+      });
+    }
     if (process.platform === 'darwin' && app.isPackaged) {
       const executable = path.join(path.dirname(process.execPath), 'pocket-pet-calendar');
       if (existsSync(executable)) {

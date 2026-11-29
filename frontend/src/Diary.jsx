@@ -3,11 +3,12 @@ import { dateLabel, emptyEntry, moods, offsetDate } from './model';
 import { DateNav, Panel, Segments } from './ui';
 
 function EntryForm({ entry, onSave }) {
-  const [draft, setDraft] = useState(entry);
+  const [editing, setEditing] = useState(null);
+  const draft = editing ?? entry;
   const [saved, setSaved] = useState(false);
   const [titleError, setTitleError] = useState(false);
   function change(field, value) {
-    setDraft((previous) => ({ ...previous, [field]: value }));
+    setEditing((previous) => ({ ...(previous ?? entry), [field]: value }));
     setSaved(false);
     if (field === 'title') setTitleError(false);
   }
@@ -21,7 +22,7 @@ function EntryForm({ entry, onSave }) {
       return;
     }
     onSave({ ...draft, title });
-    setDraft({ ...draft, title });
+    setEditing(null);
     setSaved(true);
   }
 
